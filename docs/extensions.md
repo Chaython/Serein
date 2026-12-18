@@ -25,6 +25,13 @@ cancels a pending catalog/thumbnail request.
 Updating an inactive theme preserves the current selection. Locally created or
 imported packages are never replaced by catalog updates.
 
+The Windows NSIS setup includes an optional component for each packaged plugin;
+all are unchecked by default. Selected packages are staged beside the app and
+shown in Serein as unreviewed local plugins. Setup selection never enables a
+plugin or grants capabilities: the user must review and enable it in Serein.
+Rerunning setup removes previously staged setup-managed packages before applying
+the new selections. The portable archive and PowerShell setup are unchanged.
+
 Enable downloads the selected, hash-pinned package after its capabilities have
 been accepted. Updates are manual and require renewed capability consent.
 Import selects a local `.serein-extension` JSON package. An import is unreviewed;
@@ -126,13 +133,17 @@ Unknown API versions and invalid packages are rejected before installation.
 
 Each capability is independent and requires user consent. An update requests
 renewed consent; adding a read grant does not grant commands. The SDK currently
-supports 61 capabilities, with at most 64 distinct declarations per manifest.
+supports 63 capabilities, with at most 64 distinct declarations per manifest.
 `external_navigation` and `style.icon_size` are Preview APIs from PR #937, not yet released.
 
 > **Preview SDK — PR #411, not yet released.** `channel_control`,
 > `server_control`, `role_control`, `moderation_control` and `media_control`, plus
 > the reply, sticker and forward operations under `message_send`, require a host
 > built from this branch.
+
+> **Preview SDK — backend expansion, not yet released.** `network` and
+> `scheduled` require a host built with the fetch continuation and scheduled-tick
+> support.
 
 | Capability | Granted behavior | Scope / confirmation |
 | --- | --- | --- |
@@ -191,6 +202,8 @@ supports 61 capabilities, with at most 64 distinct declarations per manifest.
 | `role_control` | Propose creating, editing, moving or deleting roles | Apply; native role hierarchy and permission checks |
 | `moderation_control` | Propose role assignment, nicknames, kicks, prune preview/execution and member-list visibility | Apply; native hierarchy/permission checks; destructive actions are identified |
 | `media_control` | Propose opening the native screen-share picker or stopping screen share | Apply; current-call checks; no source list or captured media reaches Wasm |
+| `network` | Preview: read from the websites the manifest declares, through host-mediated fetches | Up to eight `https://host` origins shown at grant time; user-invoked `message`/`composer`/`panel`/menu actions only; GET reads of at most two chained 48-KiB text-like bodies per action; 15-second timeout; no credentials, cookies, redirects or private networks; the plugin never opens a connection |
+| `scheduled` | Preview: run a periodic tick that rotates its own appearance overlay, saved storage and its contributed custom activity | Completion-paced 250 ms minimum like `appearance` ticks; storage still needs `storage`, activity still needs `rich_presence` and the activity-sharing preference; no panels, proposals or fetches from ticks |
 
 ### Custom Rich Presence
 
@@ -412,13 +425,15 @@ Emoji and stickers usable in the current conversation keep their native Discord
 send path. The account's session-reported Nitro entitlement controls animated and
 external custom emoji eligibility and external server sticker eligibility.
 Picking fallback artwork inserts an inline composer preview and never submits it.
-Explicit Send uses `[name](public-artwork-url)` Markdown when the draft also contains
-text. Serein renders these named links as inline artwork; other clients choose their
-own link/preview presentation. A draft containing only artwork sends up to ten ordinary
-image attachments after host validation, within an 8 MiB prepared batch limit.
+Explicit Send keeps named Markdown links alongside text. Where embeds are allowed,
+a standalone emoji or PNG/GIF sticker sends a named link requesting lossless
+media at 128px or 160px respectively. The timeline renders standalone sticker links
+using native artwork by ID and skips duplicate previews. Standalone emoji links also load artwork by ID, even when the preview is missing. Other clients choose their own presentation.
+Multiple items, APNG or Lottie stickers, and artwork in channels without embeds
+use ordinary image attachments, up to ten per batch and 8 MiB after preparation.
 Animated APNG stickers become GIF attachments. A newer text draft typed during
 preparation is preserved. Existing file selections use the normal message path.
-Artwork attachments display at 48px for emoji and 160px for stickers. Sending rows
+Shared emoji display at up to 48 points and stickers at up to 160 points. Sending rows
 have no Restore to composer action; failed/unknown sends keep their existing controls.
 Normal attachment permissions and account upload limits still apply. Logout,
 account changes and channel navigation cancel pending image preparation.

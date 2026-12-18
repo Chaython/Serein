@@ -854,6 +854,7 @@ mod tests {
 			bitrate: None,
 			slowmode: 0,
 			tags: None,
+			owner: None,
 		}
 	}
 
@@ -904,6 +905,7 @@ mod tests {
 				source: "https://example.org/source".into(),
 				kind: extensions::ExtensionKind::Plugin,
 				capabilities: vec![Capability::InterfaceUi],
+				origins: vec![],
 				actions: vec![
 					extensions::Action {
 						id: "activate".into(),
